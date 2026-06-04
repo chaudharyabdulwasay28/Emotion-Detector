@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import SessionLocal, Journal
-from schemas import JournalCreate
+from schemas import JournalCreate, JournalUpdate
 
 from services.emotion_service import detect_emotion
 from services.suggestion_service import get_suggestion
@@ -11,6 +11,7 @@ from services.dependencies import get_current_user
 router = APIRouter()
 
 
+# DB connection
 def get_db():
     db = SessionLocal()
     try:
@@ -19,6 +20,9 @@ def get_db():
         db.close()
 
 
+# =========================
+# CREATE JOURNAL
+# =========================
 @router.post("/journals")
 def create_journal(
     journal: JournalCreate,
@@ -27,7 +31,6 @@ def create_journal(
 ):
 
     emotion = detect_emotion(journal.content)
-
     suggestion = get_suggestion(emotion)
 
     new_journal = Journal(
@@ -49,6 +52,9 @@ def create_journal(
     }
 
 
+# =========================
+# GET JOURNALS
+# =========================
 @router.get("/journals")
 def get_journals(
     db: Session = Depends(get_db),
@@ -62,6 +68,9 @@ def get_journals(
     return journals
 
 
+# =========================
+# DELETE JOURNAL
+# =========================
 @router.delete("/journals/{journal_id}")
 def delete_journal(
     journal_id: int,
@@ -85,4 +94,45 @@ def delete_journal(
 
     return {
         "message": "Journal deleted successfully"
+    }
+
+
+# =========================
+# UPDATE JOURNAL
+# =========================
+@router.put("/journals/{journal_id}")
+def update_journal(
+    journal_id: int,
+    journal: JournalUpdate,
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
+
+    existing_journal = db.query(Journal).filter(
+        Journal.id == journal_id,
+        Journal.user_id == current_user
+    ).first()
+
+    if not existing_journal:
+        raise HTTPException(
+            status_code=404,
+            detail="Journal not found"
+        )
+
+    # re-analyze emotion
+    emotion = detect_emotion(journal.content)
+    suggestion = get_suggestion(emotion)
+
+    existing_journal.title = journal.title
+    existing_journal.content = journal.content
+    existing_journal.emotion = emotion
+
+    db.commit()
+    db.refresh(existing_journal)
+
+    return {
+        "message": "Journal updated successfully",
+        "journal_id": existing_journal.id,
+        "emotion": emotion,
+        "suggestion": suggestion
     }

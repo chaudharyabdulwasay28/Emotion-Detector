@@ -19,3 +19,8 @@ class EmotionRequest(BaseModel):
 class JournalCreate(BaseModel):
     title: str
     content: str
+
+
+class JournalUpdate(BaseModel):
+    title: str
+    content: str    
