@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import SessionLocal, Journal
@@ -60,3 +60,29 @@ def get_journals(
     ).all()
 
     return journals
+
+
+@router.delete("/journals/{journal_id}")
+def delete_journal(
+    journal_id: int,
+    db: Session = Depends(get_db),
+    current_user: int = Depends(get_current_user)
+):
+
+    journal = db.query(Journal).filter(
+        Journal.id == journal_id,
+        Journal.user_id == current_user
+    ).first()
+
+    if not journal:
+        raise HTTPException(
+            status_code=404,
+            detail="Journal not found"
+        )
+
+    db.delete(journal)
+    db.commit()
+
+    return {
+        "message": "Journal deleted successfully"
+    }

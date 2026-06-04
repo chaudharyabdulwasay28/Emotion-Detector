@@ -1,9 +1,14 @@
-from schemas import UserSignup, UserLogin
+from schemas import UserSignup
+
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
+
 from sqlalchemy.orm import Session
 from database import SessionLocal, User
+
 import bcrypt
 import jwt
+
 from datetime import datetime, timedelta
 
 router = APIRouter()
@@ -20,7 +25,10 @@ def get_db():
 
 
 @router.post("/signup")
-def signup(user: UserSignup, db: Session = Depends(get_db)):
+def signup(
+    user: UserSignup,
+    db: Session = Depends(get_db)
+):
 
     hashed_password = bcrypt.hashpw(
         user.password.encode("utf-8"),
@@ -37,24 +45,35 @@ def signup(user: UserSignup, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    return {"message": "User created successfully"}
+    return {
+        "message": "User created successfully"
+    }
 
 
 @router.post("/login")
-def login(user: UserLogin, db: Session = Depends(get_db)):
+def login(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db)
+):
 
     user_record = db.query(User).filter(
-        User.email == user.email
+        User.email == form_data.username
     ).first()
 
     if not user_record:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
 
     if not bcrypt.checkpw(
-        user.password.encode("utf-8"),
+        form_data.password.encode("utf-8"),
         user_record.hashed_password.encode("utf-8")
     ):
-        raise HTTPException(status_code=401, detail="Wrong password")
+        raise HTTPException(
+            status_code=401,
+            detail="Wrong password"
+        )
 
     token = jwt.encode(
         {
